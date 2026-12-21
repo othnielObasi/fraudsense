@@ -1,21 +1,13 @@
 #!/usr/bin/env python
 # coding: utf-8
 
-# In[ ]:
-
-
-
-
-
-# In[11]:
-
-
 import pandas as pd
 from sklearn.model_selection import train_test_split
 from imblearn.over_sampling import ADASYN, BorderlineSMOTE
 from imblearn.combine import SMOTETomek
 from imblearn.pipeline import Pipeline
-from sklearn.pipeline import Pipeline
+from sklearn.base import clone
+from sklearn.metrics import average_precision_score
 from sklearn.preprocessing import StandardScaler
 from sklearn.model_selection import StratifiedKFold
 from sklearn.metrics import precision_score, recall_score, f1_score, roc_auc_score, accuracy_score
@@ -47,126 +39,94 @@ def load_fraud_data(file_path):
     except Exception as e:
         print(f"An error occurred while loading the data: {e}")
         return None
-    
-    
 
 
-def split_and_sample_data(df, target_column, sampling_technique, random_state=None): 
-    
-    """
-    Prepares the data for modeling by dropping specified columns, splitting the data,
-    and applying the chosen sampling technique.
-
-    Parameters:
-    - df (DataFrame): The input dataframe.
-    - columns_to_drop (list): List of columns to drop from the dataframe.
-    - target_column (str): The name of the target column.
-    - sampling_technique (str): The sampling technique to use ('adasyn', 'smote', or 'smotetomek').
-
-    Returns:
-    - X_train, X_test, y_train, y_test: Training and test sets.
-    """
-    
-    # Separate features and target
-    X = df.drop(columns=[target_column])
+def split_fraud_data(df, target_column, random_state=42):
+    """Reserve a stratified 20% test set. All four outputs contain original rows."""
     y = df[target_column]
-
-    # Split data into training and testing sets with stratified sampling
-    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=random_state, stratify=y)
-    
-
-    # Applying the chosen sampling technique
-    if sampling_technique.lower() == 'adasyn':
-        sampler = ADASYN(sampling_strategy='minority', random_state=random_state)
-    elif sampling_technique.lower() == 'smote':
-        sampler = BorderlineSMOTE(random_state=random_state)
-    elif sampling_technique.lower() == 'smotetomek':
-        sampler = SMOTETomek(random_state=random_state)
-    else:
-        raise ValueError("Invalid sampling technique. Choose 'adasyn', 'smote', or 'smotetomek'.")
-
-    # Create a pipeline for resampling
-    pipeline = Pipeline([('sampler', sampler)])
-    X_train_resampled, y_train_resampled =  pipeline.named_steps['sampler'].fit_resample(X_train, y_train)
+    return train_test_split(
+        df.drop(columns=[target_column]), y, test_size=0.2,
+        stratify=y, random_state=random_state,
+    )
 
 
-    return X_train_resampled, X_test, y_train_resampled, y_test
+def _make_sampler(sampling_technique, random_state):
+    name = str(sampling_technique).lower()
+    if name == "adasyn":
+        return ADASYN(sampling_strategy="minority", random_state=random_state)
+    if name in ("smote", "borderline-smote"):
+        return BorderlineSMOTE(random_state=random_state)
+    if name == "smotetomek":
+        return SMOTETomek(random_state=random_state)
+    raise ValueError("Choose 'adasyn', 'smote' (Borderline-SMOTE) or 'smotetomek'.")
 
 
+def split_and_sample_data(df, target_column, sampling_technique, random_state=None):
+    """Reproduce reference data for the existing explanation tools only.
 
-def create_pipeline(model):
+    Use split_fraud_data and create_pipeline for training and validation.
+    Resampling before partitioning folds can leak information between folds.
     """
-    Creates a data pipeline with scaling for numeric features followed by a machine learning model.
+    X, X_test, y, y_test = split_fraud_data(df, target_column, random_state)
+    sampler = _make_sampler(sampling_technique, random_state)
+    X_ref, y_ref = sampler.fit_resample(X, y)
+    X_ref.attrs["fraudsense_resampled"] = True
+    y_ref.attrs["fraudsense_resampled"] = True
+    return X_ref, X_test, y_ref, y_test
 
-    Parameters:
-    - model: The pre-initialized machine learning model to be used in the pipeline.
 
-    Returns:
-    - Pipeline: A sklearn Pipeline object.
+def create_pipeline(model, sampling_technique=None, random_state=42):
+    """Fit scaling and optional resampling inside each training fold.
+
+    imblearn skips fit_resample at prediction time. The named scaler and
+    model remain available to the inference and explanation code.
     """
-    # Define the scaler for numeric features
-    transformer = StandardScaler()
-
-    # Create the final pipeline with the scaler and model
-    pipeline = Pipeline([
-        ('scaler', transformer),
-        ('model', model)
-    ])
-
-    return pipeline
+    steps = [("scaler", StandardScaler())]
+    if sampling_technique is not None:
+        steps.append(("sampler", _make_sampler(sampling_technique, random_state)))
+    return Pipeline(steps + [("model", model)])
 
 
+def _require_original_rows(X, y):
+    if any(getattr(data, "attrs", {}).get("fraudsense_resampled") for data in (X, y)):
+        raise ValueError(
+            "Use original rows from split_fraud_data for validation. "
+            "Pass sampling_technique to create_pipeline instead."
+        )
 
 
-def cross_validation(pipeline, X_train, y_train, n_splits=10):
+def cross_validation(pipeline, X_train, y_train, n_splits=10, random_state=42):
+    """Score fresh pipeline clones on unaltered, stratified validation folds.
+
+    Pass the original training partition, excluding the holdout. The input
+    pipeline remains unfitted until the caller explicitly fits the final model.
     """
-    Evaluates a pre-initialized pipeline using cross-validation and calculates performance metrics.
+    _require_original_rows(X_train, y_train)
+    if not X_train.index.equals(y_train.index):
+        raise ValueError("Features and labels must have matching row indices.")
+    if set(y_train.unique()) != {0, 1} or y_train.value_counts().min() < n_splits:
+        raise ValueError("Each class (0 and 1) needs at least n_splits observations.")
 
-    Parameters:
-    - pipeline: The pre-initialized machine learning pipeline to be evaluated, including preprocessing and model.
-    - X_train (DataFrame): Training features.
-    - y_train (Series): Training target.
-    - n_splits (int): Number of splits for cross-validation.
+    cv = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=random_state)
+    results = []
+    for train_idx, valid_idx in cv.split(X_train, y_train):
+        fitted = clone(pipeline).fit(X_train.iloc[train_idx], y_train.iloc[train_idx])
+        X_valid, y_valid = X_train.iloc[valid_idx], y_train.iloc[valid_idx]
+        pred = fitted.predict(X_valid)
+        prob = fitted.predict_proba(X_valid)[:, 1]
+        results.append({
+            "Precision": precision_score(y_valid, pred, zero_division=0),
+            "Recall": recall_score(y_valid, pred, zero_division=0),
+            "F1 Score": f1_score(y_valid, pred, zero_division=0),
+            "ROC AUC": roc_auc_score(y_valid, prob),
+            "Accuracy": accuracy_score(y_valid, pred),
+            "Average Precision": average_precision_score(y_valid, prob),
+        })
 
-    Returns:
-    - DataFrame: A DataFrame containing the precision, recall, F1 score, ROC AUC, and accuracy for each fold.
-    """
-
-    # Define the cross-validator
-    cv = StratifiedKFold(n_splits=n_splits)
-
-    # Store the metrics for each fold
-    metrics = {'Precision': [], 'Recall': [], 'F1 Score': [], 'ROC AUC': [], 'Accuracy': []}
-
-    # Perform cross-validation
-    for train_index, test_index in cv.split(X_train, y_train):
-        # Split data for this fold
-        X_fold_train, X_fold_test = X_train.iloc[train_index], X_train.iloc[test_index]
-        y_fold_train, y_fold_test = y_train.iloc[train_index], y_train.iloc[test_index]
-
-        # Train the pipeline on the fold's training data
-        pipeline.fit(X_fold_train, y_fold_train)
-
-        # Make predictions on the fold's test data
-        y_pred_fold = pipeline.predict(X_fold_test)
-        y_pred_proba_fold = pipeline.predict_proba(X_fold_test)[:, 1]
-
-        # Calculate metrics for this fold
-        metrics['Precision'].append(precision_score(y_fold_test, y_pred_fold, zero_division=0))
-        metrics['Recall'].append(recall_score(y_fold_test, y_pred_fold, zero_division=0))
-        metrics['F1 Score'].append(f1_score(y_fold_test, y_pred_fold, zero_division=0))
-        metrics['ROC AUC'].append(roc_auc_score(y_fold_test, y_pred_proba_fold))
-        metrics['Accuracy'].append(accuracy_score(y_fold_test, y_pred_fold))
-
-    # Convert metrics to a DataFrame
-    metrics_df = pd.DataFrame(metrics)
-
-    # Calculate mean and standard deviation and add them to the DataFrame
-    metrics_df.loc['Mean'] = metrics_df.mean()
-    metrics_df.loc['Std'] = metrics_df.std()
-
-    return metrics_df
-
+    folds = pd.DataFrame(results)
+    # Compute both statistics before appending any summary rows.
+    summary = folds.agg(["mean", "std"]).rename(index={"mean": "Mean", "std": "Std"})
+    return pd.concat([folds, summary])
 
 
 def plot_confusion_matrix(pipeline, X_test, y_test):
@@ -226,7 +186,7 @@ def evaluate_model(pipeline, X_test, y_test):
     # Print the classification report and ROC AUC score
     print("Classification Report:")
     print(classification_report_output)
-    print("ROC AUC Score:", (roc_auc_output).round(6))
+    print("ROC AUC Score:", round(roc_auc_output, 6))
 
     return classification_report_output, roc_auc_output
 
@@ -250,7 +210,7 @@ def plot_roc_curve(pipeline, X_test, y_test):
     y_pred = pipeline.predict(X_test)
     y_pred_proba = pipeline.predict_proba(X_test)[:, 1]
 
-    
+
     fpr, tpr, thresholds = roc_curve(y_test, y_pred_proba)
     plt.figure(figsize=(8, 6))
     plt.plot(fpr, tpr, linewidth=2)
@@ -259,7 +219,7 @@ def plot_roc_curve(pipeline, X_test, y_test):
     plt.title('ROC Curve')
     #lt.grid(True)
     plt.show()
-    
+
 
 def plot_precision_recall_curve(pipeline, X_test, y_test):
     """
@@ -272,7 +232,7 @@ def plot_precision_recall_curve(pipeline, X_test, y_test):
     Returns:
     - None (displays the Precision-Recall curve plot).
     """
-    
+
     y_pred = pipeline.predict(X_test)
     y_pred_proba = pipeline.predict_proba(X_test)[:, 1]
 
@@ -404,17 +364,11 @@ def tune_and_retrain_pipeline(pipeline, param_grid, X_train, y_train):
         A tuple containing the retrained pipeline and the best parameters.
     """
 
-    # Fine-tuning using GridSearchCV without verbose and n_jobs
-    grid_search = GridSearchCV(pipeline, param_grid, cv=5, scoring='roc_auc')
-    grid_search.fit(X_train, y_train)
-
-    # Access the best parameters and retrain the pipeline
-    best_params = grid_search.best_params_
-    pipeline.set_params(**best_params)
-    pipeline.fit(X_train, y_train)
-
-    return pipeline, best_params
-
+    _require_original_rows(X_train, y_train)
+    cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+    search = GridSearchCV(pipeline, param_grid, cv=cv, scoring='roc_auc', error_score='raise')
+    search.fit(X_train, y_train)
+    return search.best_estimator_, search.best_params_
 
 
 def plot_classification_report(pipeline, X_train, y_train, X_test, y_test, title="Classification Report"):
@@ -433,7 +387,7 @@ def plot_classification_report(pipeline, X_train, y_train, X_test, y_test, title
     visualizer = ClassificationReport(pipeline, support=True, title=title, fmt='2f')
     visualizer.fit(X_train, y_train)
     visualizer.score(X_test, y_test)
-    
+
     visualizer.poof()
 
 def plot_class_prediction_error(pipeline, X_train, y_train, X_test, y_test, title="Class Prediction Error"):
@@ -475,7 +429,7 @@ def plot_roc_auc(pipeline, X_train, y_train, X_test, y_test):
 
 def get_data():
     df = load_fraud_data('fraud_data.csv')
-   
+
     X_train_resampled_ad, X_test, y_train_resampled_ad, y_test = split_and_sample_data(df, target_column = 'isFraud',
                                                                  sampling_technique='adasyn', random_state=42)
     X_train_resampled_smote, X_test, y_train_resampled_smote, y_test = split_and_sample_data(df, target_column = 'isFraud',
@@ -484,9 +438,3 @@ def get_data():
     X_train_resampled_stomek, X_test, y_train_resampled_stomek, y_test = split_and_sample_data(df, target_column = 'isFraud',
                                                                  sampling_technique='smotetomek', random_state=42)
     return  X_train_resampled_ad, y_train_resampled_ad, X_train_resampled_smote, y_train_resampled_smote, X_train_resampled_stomek, y_train_resampled_stomek
-
-
-
-
-
-
