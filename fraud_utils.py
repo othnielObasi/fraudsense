@@ -65,12 +65,39 @@ def _sampling_name(sampling_technique):
         "smote": "smote",
         "borderlinesmote": "smote",
         "borderline_smote": "smote",
+        "borderline-smote": "smote",
         "smotetomek": "smotetomek",
         "smote_tomek": "smotetomek",
     }
     if not isinstance(sampling_technique, str) or sampling_technique.lower() not in aliases:
         raise ValueError("Choose 'adasyn', 'smote' (BorderlineSMOTE), or 'smotetomek'.")
     return aliases[sampling_technique.lower()]
+
+
+def _require_original_rows(X, y=None):
+    """Reject the resampling provenance marker used by earlier notebook helpers."""
+    if any(getattr(values, "attrs", {}).get("fraudsense_resampled") for values in (X, y)):
+        raise ValueError(
+            "Use original, unresampled rows from split_fraud_data. "
+            "Pass sampling_technique to create_pipeline instead."
+        )
+
+
+def split_fraud_data(df, target_column, random_state=DEFAULT_SEED):
+    """Reserve a duplicate-isolated holdout shared by all sampler candidates.
+
+    All outputs preserve original observations. Twenty percent of distinct
+    feature groups are reserved, so the exact held-out row fraction can vary.
+    """
+    _require_original_rows(df)
+    X, y, groups = prepare_training_data(df, target_column=target_column)
+    result = grouped_train_test_split(
+        X, y, test_size=0.2, random_state=random_state, groups=groups
+    )
+    for values in result:
+        values.attrs["training_data_provenance"] = "unresampled"
+        values.attrs.pop("sampling_technique", None)
+    return result
 
 
 def split_and_sample_data(df, target_column, sampling_technique, random_state=DEFAULT_SEED):
@@ -80,6 +107,7 @@ def split_and_sample_data(df, target_column, sampling_technique, random_state=DE
     belongs inside ``create_pipeline`` and is fitted within each CV fold. The
     strategy marker makes accidental sampler mismatches explicit for callers.
     """
+    _require_original_rows(df)
     strategy = _sampling_name(sampling_technique)
     warnings.warn(
         "split_and_sample_data now returns unresampled rows. Pass sampling_technique "
@@ -87,10 +115,7 @@ def split_and_sample_data(df, target_column, sampling_technique, random_state=DE
         DeprecationWarning,
         stacklevel=2,
     )
-    X, y, groups = prepare_training_data(df, target_column=target_column)
-    result = grouped_train_test_split(
-        X, y, test_size=0.2, random_state=random_state, groups=groups
-    )
+    result = split_fraud_data(df, target_column, random_state=random_state)
     X_train, X_test, y_train, y_test = result
     for values in (X_train, y_train):
         values.attrs["training_data_provenance"] = "unresampled"
@@ -127,6 +152,7 @@ def _seeded_training_clone(pipeline, random_state):
 
 def cross_validation(pipeline, X_train, y_train, n_splits=10, random_state=DEFAULT_SEED, groups=None):
     """Evaluate cloned in-fold sampling pipelines on duplicate-safe raw folds."""
+    _require_original_rows(X_train, y_train)
     _check_training_pipeline(pipeline, X_train)
     records = cross_validate_training(
         pipeline, X_train, y_train, n_splits=n_splits, random_state=random_state, groups=groups
@@ -371,6 +397,7 @@ def tune_and_retrain_pipeline(
         A tuple containing the retrained pipeline and the best parameters.
     """
 
+    _require_original_rows(X_train, y_train)
     _check_training_pipeline(pipeline, X_train)
     splits = grouped_cv_splits(
         X_train, y_train, n_splits=n_splits, random_state=random_state, groups=groups

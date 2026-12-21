@@ -484,9 +484,15 @@ python summarize_evaluation.py evaluation/grouped-seed42
 
 The combiner checks that datasets, splits, source revisions, environments, and
 evaluation protocols agree before producing a comparison and source archive.
-The historical training notebook retains its saved outputs as archived research
-evidence; those scores use a different protocol and are not a valid before/after
-benchmark. Its updated helper path uses grouped raw splits and in-fold sampling.
+The root `model training.ipynb` and its checkpoint compare nine model/sampler
+candidates on identical grouped training folds, select by cross-validation
+average precision, and evaluate the selected candidate once on the holdout.
+Obsolete notebook outputs have been cleared; historical scores remain in Git
+history and use a different protocol. This exploratory notebook uses ten folds;
+the recorded three-configuration comparison above uses five fixed folds.
+Both workflows use grouped original rows and in-fold sampling.
+`split_fraud_data` provides the shared, unresampled grouped split for comparing
+multiple sampling strategies on identical folds.
 The legacy `split_and_sample_data` name now emits a deprecation warning and
 returns **unresampled** rows; pass its strategy explicitly to
 `create_pipeline(model, sampling_technique=...)`.
