@@ -24,6 +24,14 @@ regulatory environments.
 
 ---
 
+## Reproducing the validation
+
+Open [model training.ipynb](model%20training.ipynb) from the repository root. The notebook reserves 20% of unique exact-feature groups for testing, keeping all duplicate observations together. It compares nine classifier and sampler combinations across the same ten stratified group folds. Scaling and resampling run only on each fold's training rows. Validation and test rows retain their original observations and class imbalance.
+
+The notebook ranks candidates by mean average precision across folds, refits the selected pipeline on the training partition and evaluates it on the holdout. Earlier scores from before this correction are obsolete. New results go to `validation_results/` so the existing application models stay unchanged.
+
+Run `python -m unittest -v test_cross_validation` to check fold isolation, sampling and summary statistics.
+
 ## 🔎 Overview
 
 FraudSenseXAI goes far beyond traditional “ML + LIME/SHAP demos.”  
