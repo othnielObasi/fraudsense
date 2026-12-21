@@ -1,0 +1,29 @@
+{
+  "status": "passed",
+  "models": {
+    "Gradient Boost": {
+      "holdout_rows": 40045,
+      "unique_feature_vectors": 39190,
+      "artifact_reloaded": true,
+      "saved_predictions_match": true,
+      "saved_probabilities_match": true,
+      "all_metrics_recomputed": true
+    },
+    "Neural Network": {
+      "holdout_rows": 40045,
+      "unique_feature_vectors": 39190,
+      "artifact_reloaded": true,
+      "saved_predictions_match": true,
+      "saved_probabilities_match": true,
+      "all_metrics_recomputed": true
+    },
+    "Random Forest": {
+      "holdout_rows": 40045,
+      "unique_feature_vectors": 39190,
+      "artifact_reloaded": true,
+      "saved_predictions_match": true,
+      "saved_probabilities_match": true,
+      "all_metrics_recomputed": true
+    }
+  }
+}

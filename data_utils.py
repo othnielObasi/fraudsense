@@ -21,6 +21,7 @@ from sklearn.feature_selection import SelectKBest, mutual_info_classif
 from sklearn.model_selection import train_test_split
 import seaborn as sns
 import uuid
+from transaction_features import generate_transaction_features as _generate_transaction_features
 
 def load_fraud_data(file_path):
     """
@@ -536,30 +537,8 @@ import pandas as pd
 import numpy as np
 
 def generate_transaction_features(df):
-    """
-    Adds transaction-related features to the DataFrame with shorter column names.
-
-    Parameters:
-    - df (pandas.DataFrame): Input DataFrame.
-
-    Returns:
-    - pandas.DataFrame: DataFrame with added transaction-related features.
-    """
-    # Calculate the change in balance for each transaction
-    df['bal_chg'] = df['newbalanceOrig'] - df['oldbalanceOrg']
-
-    # Create a binary flag indicating whether the original balance was zero
-    df['orig_zero'] = np.where(df['oldbalanceOrg'].fillna(0.0) == 0.0, 1, 0)
-
-    # Calculate the ratio of the transaction amount to the original balance
-    df['amt_bal_ratio'] = df['amount'] / df['oldbalanceOrg']
-    df['amt_bal_ratio'] = df['amt_bal_ratio'].replace(np.inf, 0)
-
-    # Calculate the ratio of the balance change to the transaction amount
-    df['chg_amt_ratio'] = df['bal_chg'] / df['amount']
-    df['chg_amt_ratio'] = df['chg_amt_ratio'].replace([np.inf, -np.inf], 0)
-
-    return df
+    """Use the shared training formulas, retaining raw and target columns."""
+    return _generate_transaction_features(df)
 
 
 

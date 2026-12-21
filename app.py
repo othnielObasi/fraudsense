@@ -3,50 +3,31 @@
 
 # In[ ]:
 
-from flask_cors import CORS
-import dice_ml
-from dice_ml.utils import helpers 
-from flask import send_file
-from dice_ml.utils.serialize import DummyDataInterface
-from flask import Flask, request, jsonify
-import joblib
-import pandas as pd
-import numpy as np
 import json
-import plotly
-from dice_ml import Data, Model, Dice
-from lime.lime_tabular import LimeTabularExplainer
-import pred_utils_v1
-from pred_utils_v1 import *
-import fraud_utils
-from fraud_utils import *
 import os
-from flask import Flask, render_template_string
-import ml_explainability_utils
-from ml_explainability_utils import *
-from ml_explainability_utils import LIMEModelInterpreter, ModelExplainer, SHAPVisualizer
 
+from flask import Flask, jsonify, render_template_string, request
+from flask_cors import CORS
+from werkzeug.exceptions import BadRequest
 
-app = Flask(__name__)
-CORS(app)
-
-# Load models and data outside of request context for efficiency
-try:
-    rfc_pipeline = joblib.load('rfc_adasyn_pipeline.pkl')
-    gbc_pipeline = joblib.load('gbc_smote_pipeline.pkl')
-    mlp_pipeline = joblib.load('mlp_smotetomek_pipeline.pkl')
-    X_train_ad, y_train_ad, X_train_smote, y_train_smote, X_train_stomek, y_train_stomek = get_data()
-except Exception as e:
-    app.logger.error("Failed to load models or data: " + str(e))
-    # Consider whether to halt the app startup if critical resources fail to load
+from inference_resources import load_resources, validate_pipeline_input
+from transaction_features import (
+    RequestValidationError,
+    build_transaction_features,
+    validate_prediction_request,
+)
 
 # Utility function to convert plotly figures to JSON
 def convert_plotly_figure_to_json(fig):
+    import plotly
+
     return json.dumps(fig, cls=plotly.utils.PlotlyJSONEncoder)
 
 
 # Utility function to convert network graph to image
 def plot_networkx_graph(model_name, technique_name, explainer):
+    from ml_explainability_utils import networkx_exp
+
     # Initialize return variables
     network_graph, network_explainer, top_main_effect, top_interaction = None, None, None, None
 
@@ -87,25 +68,10 @@ def choose_model_interpretability(technique_name, feature_explanations, interpre
 
 
 # Function to select the model and corresponding training data based on name
-def choose_model_and_data(model_name):
-    if model_name == 'Random Forest':
-        pipeline = rfc_pipeline
-        X_train = X_train_ad
-        y_train = y_train_ad
-    elif model_name == 'Gradient Boost':
-        pipeline = gbc_pipeline
-        X_train = X_train_smote
-        y_train = y_train_smote
-    elif model_name == 'Neural Network':
-        pipeline = mlp_pipeline
-        X_train = X_train_stomek
-        y_train = y_train_stomek
-    else:
-        raise ValueError("Invalid model name")
-    return pipeline, X_train, y_train
+def choose_model_and_data(model_name, resources):
+    return resources[model_name]
 
 
-@app.route('/')
 def index():
     return render_template_string("""
     <html>
@@ -191,87 +157,116 @@ def index():
 
 
 
-# Endpoint to predict and explain
-@app.route('/predict_and_explain', methods=['GET', 'POST'])
-def predict_and_explain():
-    try:
-        
-        data = request.get_json()
-        model_name = data['selected_model']
-        technique_name = data['selected_interpretability_method']
-        step = data['step']
-        transaction_type = data['transaction_type']
-        amount = data['amount']
-        oldbalanceOrg = data['oldbalanceOrg']
-        
-        
+def explain_transaction(pipeline, X_train, y_train, live_df, model_name, technique_name):
+    """Keep optional XAI imports out of app construction and validation."""
+    from ml_explainability_utils import (
+        LIMEModelInterpreter,
+        ModelExplainer,
+        SHAPVisualizer,
+        explain_counterfactual_percentage,
+        generate_transaction_counterfactual,
+    )
+    from explanation_visualizations import (
+        visualize_counterfactuals_plotly,
+        visualize_counterfactuals_radar_plotly,
+    )
 
-        # Mapping transaction type to integer and preparing input data
-        transaction_type_num = 1 if transaction_type in ["Transfer", "Cash Out", "Payment", "Cash In"] else 0
-        user_data = {
-            'step': step,
-            'type': transaction_type_num,
-            'amount': amount,
-            'oldbalanceOrg': oldbalanceOrg,
-            'newbalanceOrig': oldbalanceOrg + amount
-        }
-        df = pd.DataFrame([user_data])
-        live_df = generate_transaction_features(df)
-
-        df = pd.DataFrame([user_data])
-        live_df = generate_transaction_features(df)
-        live_instance =  live_df
-        
-        
-        # Model selection
-        pipeline, X_train, y_train = choose_model_and_data(model_name)
-        
-        explainer = ModelExplainer(pipeline, live_df)
-        interpreter = LIMEModelInterpreter(pipeline, X_train, live_instance, model_name)
-        visualizer = SHAPVisualizer(pipeline, live_instance, X_train)
-
-        # Making prediction
-        prediction_v1 = pipeline.predict(live_df)[0]
-        prediction_text = "Fraudulent Transaction Suspected!" if prediction_v1 == 1 else "Not Fraudulent"
-       
-    
+    interpreter = visualizer = None
+    feature_explanations = prediction = None
+    if technique_name == "LIME":
+        interpreter = LIMEModelInterpreter(pipeline, X_train, live_df, model_name)
         lime_explanation, prediction = interpreter.limeExplainer_live()
         feature_explanations = interpreter.lime_feature_extraction(lime_explanation)
-        model_explanation, mod_plot, features_influence = choose_model_interpretability(technique_name, feature_explanations,
-                                                                                        interpreter,visualizer, prediction)
-        network_graph, network_explainer, top_main_effect, top_interaction = plot_networkx_graph(model_name, technique_name, 
-                                                                                                 explainer)
-       
+    else:
+        visualizer = SHAPVisualizer(pipeline, live_df, X_train)
 
-        # Generate explanations and visualizations
-        cf_as_dict, original_instance = cf_explanations(pipeline, X_train, y_train, live_df, model_name, total_CFs=1)
-        radial_plot = visualize_counterfactuals_radar_plotly_v1(original_instance, cf_as_dict)
-        bar_chart = visualize_counterfactuals_plotly_v1(original_instance, cf_as_dict)
-        narrative = explain_counterfactual_percentage(original_instance, cf_as_dict)
+    model_explanation, mod_plot, features_influence = choose_model_interpretability(
+        technique_name, feature_explanations, interpreter, visualizer, prediction
+    )
+    local_metadata = (interpreter or visualizer).explanation_metadata()
+    network_graph = network_explainer = top_main_effect = top_interaction = None
+    interaction_metadata = {"status": "not_requested"}
+    if technique_name == "SHAP" and model_name in ("Random Forest", "Gradient Boost"):
+        explainer = ModelExplainer(pipeline, live_df, X_train=X_train)
+        network_graph, network_explainer, top_main_effect, top_interaction = plot_networkx_graph(
+            model_name, technique_name, explainer
+        )
+        if network_graph is not None:
+            interaction_metadata = {"status": "available", **explainer.interaction_metadata()}
+        else:
+            interaction_metadata = {"status": "unavailable"}
+    elif technique_name == "SHAP":
+        interaction_metadata = {"status": "not_available_for_selected_model"}
 
-        # Convert plotly figures to JSON
-        mod_plot_json = convert_plotly_figure_to_json(mod_plot)
-        network_graph_json = convert_plotly_figure_to_json(network_graph)
-        radial_plot_json = convert_plotly_figure_to_json(radial_plot)
-        bar_chart_json = convert_plotly_figure_to_json(bar_chart)
- 
+    counterfactual = generate_transaction_counterfactual(
+        pipeline, X_train, y_train, live_df, model_name, total_CFs=1
+    )
+    radial_plot = bar_chart = None
+    narrative = counterfactual.message
+    if counterfactual.status == "found":
+        original = counterfactual.original_transaction
+        alternative = counterfactual.counterfactual_transaction
+        radial_plot = visualize_counterfactuals_radar_plotly(original, alternative)
+        bar_chart = visualize_counterfactuals_plotly(original, alternative)
+        narrative = explain_counterfactual_percentage(original, alternative)
+    return {
+        "model_explanation": model_explanation,
+        "mod_plot": convert_plotly_figure_to_json(mod_plot),
+        "features_influence": features_influence,
+        "network_graph": convert_plotly_figure_to_json(network_graph),
+        "network_explainer": network_explainer,
+        "top_main_effect": top_main_effect,
+        "top_interaction": top_interaction,
+        "radial_plot": convert_plotly_figure_to_json(radial_plot),
+        "bar_chart": convert_plotly_figure_to_json(bar_chart),
+        "narrative": narrative,
+        "explanation_metadata": local_metadata,
+        "interaction_metadata": interaction_metadata,
+        "counterfactual": counterfactual.to_dict(),
+    }
 
-        return jsonify({
-            'prediction_text': prediction_text,            
-            'model_explanation': model_explanation,
-            'mod_plot': mod_plot_json,            
-            'features_influence': features_influence,
-            'network_graph':network_graph_json,
-            'network_explainer': network_explainer,
-            'top_main_effect': top_main_effect,
-            'top_interaction': top_interaction,
-            'radial_plot': radial_plot_json,            
-            'bar_chart': bar_chart_json,
-            'narrative': narrative
-        })
-    except Exception as e:
-        app.logger.error("Error in predict_and_explain: " + str(e))
-        return jsonify({'error': 'An error occurred during processing.'}), 500
+
+def create_app(resource_loader=None, explanation_runner=None):
+    """Initialize a service only when its models and reference data are usable."""
+    application = Flask(__name__)
+    CORS(application)
+    resources = (resource_loader or load_resources)()
+    runner = explanation_runner or explain_transaction
+    application.add_url_rule("/", view_func=index)
+
+    @application.post("/predict_and_explain")
+    def predict_and_explain():
+        if not request.is_json:
+            return jsonify({"error": "Content-Type must be application/json."}), 415
+        try:
+            data = request.get_json()
+        except BadRequest:
+            return jsonify({"error": "Request body must contain valid JSON."}), 400
+
+        try:
+            data = validate_prediction_request(data)
+            live_df = build_transaction_features(data)
+        except RequestValidationError as exc:
+            return jsonify({"error": "Invalid prediction request.", "details": exc.errors}), 400
+
+        try:
+            model_name = data["selected_model"]
+            technique_name = data["selected_interpretability_method"]
+            pipeline, X_train, y_train = choose_model_and_data(model_name, resources)
+            validate_pipeline_input(pipeline, live_df, model_name)
+            prediction = pipeline.predict(live_df)[0]
+            result = runner(pipeline, X_train, y_train, live_df, model_name, technique_name)
+            result["prediction_text"] = (
+                "Fraudulent Transaction Suspected!" if prediction == 1 else "Not Fraudulent"
+            )
+            return jsonify(result)
+        except RequestValidationError as exc:
+            return jsonify({"error": "Invalid prediction request.", "details": exc.errors}), 400
+        except Exception:
+            application.logger.exception("Error in predict_and_explain")
+            return jsonify({"error": "An error occurred during processing."}), 500
+
+    return application
 
 
 
@@ -280,7 +275,7 @@ if __name__ == "__main__":
     # Set debug to False in a production environment
     debug_mode = os.environ.get("DEBUG", "False") == "True"
     port = int(os.environ.get("PORT", 5000))
-    app.run(host="0.0.0.0", port=port, debug=debug_mode)
+    create_app().run(host="0.0.0.0", port=port, debug=debug_mode)
 
 
 

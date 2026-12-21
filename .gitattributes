@@ -1,2 +1,11 @@
 *.py linguist-language=Python
 *.ipynb linguist-language=Python
+
+# Keep byte-hashed training inputs, source snapshots, and evaluation evidence
+# identical across checkouts, regardless of core.autocrlf.
+data/fraud_data.csv -text
+evaluation/** -text
+train.py -text
+training_pipeline.py -text
+transaction_features.py -text
+requirements.txt -text

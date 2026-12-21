@@ -12,11 +12,17 @@ import pandas as pd
 import plotly.express as px
 import numpy as np
 import shap
-import dice_ml
-from dice_ml.utils import helpers 
-from dice_ml.constants import ModelTypes, _SchemaVersions
-from dice_ml.utils.serialize import DummyDataInterface
-from IPython.display import display, HTML
+from transaction_counterfactuals import generate_transaction_counterfactual
+
+try:
+    from IPython.display import display, HTML
+except ImportError:
+    # Notebook presentation is optional in a standard Python environment.
+    def display(value):
+        print(value)
+
+    def HTML(value):
+        return value
 
 
 def permutation_importance_plot(pipeline, X_test, y_test, model_name):
@@ -328,102 +334,82 @@ def shap_KernelExplainer(pipeline, X_train, X_test, sample, model_name):
     plt.show()
     
 
+def _counterfactual_model_name(pipeline):
+    """Use the fitted estimator family instead of historical notebook labels."""
+    from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
+    from sklearn.neural_network import MLPClassifier
+
+    steps = getattr(pipeline, "steps", [])
+    final_estimator = steps[-1][1] if steps else pipeline
+    estimator = getattr(pipeline, "named_steps", {}).get("model", final_estimator)
+    for estimator_type, canonical_name in (
+        (RandomForestClassifier, "Random Forest"),
+        (GradientBoostingClassifier, "Gradient Boost"),
+        (MLPClassifier, "Neural Network"),
+    ):
+        if isinstance(estimator, estimator_type):
+            return canonical_name
+    raise ValueError("Research counterfactuals require a Random Forest, Gradient Boost, or MLP classifier.")
+
+
+def _research_counterfactual(pipeline, X_train, X_test, y_train, instance_index, model_name, total_CFs):
+    if (
+        not isinstance(X_test, pd.DataFrame)
+        or isinstance(instance_index, (bool, np.bool_))
+        or not isinstance(instance_index, (int, np.integer))
+        or not 0 <= instance_index < len(X_test)
+    ):
+        raise ValueError("instance_index must identify one row of the test DataFrame.")
+    canonical_name = _counterfactual_model_name(pipeline)
+    result = generate_transaction_counterfactual(
+        pipeline,
+        X_train,
+        y_train,
+        X_test.iloc[[int(instance_index)]].copy(),
+        canonical_name,
+        total_CFs=total_CFs,
+    )
+    print(f"Constrained counterfactual comparison for {model_name} ({canonical_name})")
+    print(result.message)
+    rows = [{
+        **result.original_transaction,
+        "predicted_class": result.original_label,
+        "fraud_probability": result.original_fraud_probability,
+    }]
+    names = ["Original"]
+    if result.status == "found":
+        rows.append({
+            **result.counterfactual_transaction,
+            "predicted_class": result.counterfactual_label,
+            "fraud_probability": result.counterfactual_fraud_probability,
+        })
+        names.append("Hypothetical")
+    display(pd.DataFrame(rows, index=names))
+    return result
+
+
 def counterfactual_Explainer1(pipeline, X_train, X_test, y_train, instance_index, model_name):
+    """Display and return the first verified constrained transaction alternative.
+
+    The bounded search requests up to three proposals. Raw-transaction constraints
+    and feature rebuilding are shared with the serving path; scaled or engineered
+    features are never independently searched by this notebook entry point.
     """
-    Generates counterfactual explanations for a given instance using DiCE.
+    return _research_counterfactual(
+        pipeline, X_train, X_test, y_train, instance_index, model_name, total_CFs=3
+    )
 
-    Args:
-    pipeline: A pre-trained sklearn pipeline that includes a scaler and a model.
-    X_train: Training dataset used for DiCE background data preparation.
-    X_test: Test dataset for which counterfactuals are to be generated.
-    y_train: Training labels corresponding to X_train.
-    instance_index: Index of the instance in X_test for which counterfactual is to be generated.
 
-    This function scales X_train using the scaler from the pipeline and prepares the background data for DiCE.
-    It then initializes a DiCE data object and model. Counterfactuals are generated for the specified test instance
-    after scaling. Finally, the generated counterfactuals are visualized.
-    """
-    # Scale X_train using the pipeline's scaler
-    X_train_scaled = pipeline.named_steps['scaler'].transform(X_train)
-    X_train_df = pd.DataFrame(X_train_scaled, columns=X_train.columns)
-
-    # Extract the model from the pipeline
-    model = pipeline.named_steps['model']
-
-    # Add the outcome column to the scaled X_train
-    X_train_with_outcome = X_train_df.copy()
-    X_train_with_outcome['isFraud'] = y_train
-
-    # Prepare data for DiCE
-    data_for_dice = dice_ml.Data(dataframe=X_train_with_outcome, 
-                                 continuous_features=X_train.columns.tolist(), 
-                                 outcome_name='isFraud')
-
-    # Initialize DiCE model and explainer
-    dice_model = dice_ml.Model(model=model, backend='sklearn')
-    exp = dice_ml.Dice(data_for_dice, dice_model)
-
-    # Select and scale the test instance
-    test_instance = X_test.iloc[instance_index:instance_index + 1]
-    test_instance_scaled = pipeline.named_steps['scaler'].transform(test_instance)
-    test_instance_scaled_df = pd.DataFrame(test_instance_scaled, columns=X_test.columns)
-
-    # Generate and visualize counterfactuals for the selected test instance
-    counterfactuals = exp.generate_counterfactuals(test_instance_scaled_df, total_CFs=3, desired_class="opposite")
-    counterfactuals.visualize_as_dataframe()
-          
-          
 def counterfactual_Mlexplainer(pipeline, X_train, X_test, y_train, instance_index, model_name):
+    """Display and return a verified alternative using the shared bounded search.
+
+    This compatibility entry point requests up to two proposals and displays the
+    first valid result. It no longer runs separate unconstrained searches over
+    derived features using genetic, KD-tree, and random methods.
     """
-    Generate counterfactual explanations for a given instance using DiCE.
-
-    Parameters:
-    - pipeline: Trained machine learning model pipeline.
-    - X_train: Training data features.
-    - X_test: Test data features.
-    - y_train: Training data labels.
-    - instance_index: Index of the instance for which counterfactual explanations are generated.
-    - model_name: Name or identifier for the machine learning model.
-    - cft: Method for generating counterfactuals ('g' for genetic, 'r' for random).
-
-    Returns:
-    None
-    """
-    # Prepare outcome data with labels
-    outcome_X_train = X_train.copy()
-    outcome_X_train['isFraud'] = y_train
-
-    # Define features for DiCE
-    features = ['step', 'type', 'amount', 'oldbalanceOrg', 'bal_chg', 'orig_zero',
-                'amt_bal_ratio', 'chg_amt_ratio']
-
-    # Create DiCE data object
-    d = dice_ml.Data(dataframe=outcome_X_train, continuous_features=features,
-                     outcome_name='isFraud')
-    # Create DiCE model object
-    backend = 'sklearn'
-    m = dice_ml.Model(model=pipeline, backend=backend)
-    # Select the instance for counterfactual explanation
-    query_instances = X_test.iloc[instance_index:instance_index + 1]
-
-    print(f"Counterfactual Explanation for {model_name}")
-    print('Genetic Method')
-    # Generate counterfactuals using genetic algorithm
-    exp_genetic = dice_ml.Dice(d, m, method='genetic')
-    dice_exp_genetic = exp_genetic.generate_counterfactuals(query_instances, total_CFs=2, desired_class="opposite", verbose=True)
-    dice_exp_genetic.visualize_as_dataframe(show_only_changes=True)        
-    print('Kdtree Method')
-    # initiate DiceKD
-    exp_KD = dice_ml.Dice(d, m, method='kdtree')
-    # generate counterfactuals
-    dice_exp_KD = exp_KD.generate_counterfactuals(query_instances, total_CFs=2, desired_class="opposite")
-    dice_exp_KD.visualize_as_dataframe(show_only_changes=True)        
-    print('Random Sampling Method')
-    # Generate counterfactuals using random sampling
-    exp_random = dice_ml.Dice(d, m, method="random")
-    dice_exp_random = exp_random.generate_counterfactuals(query_instances,
-                                                          total_CFs=2, desired_class="opposite", verbose=False)
-    dice_exp_random.visualize_as_dataframe(show_only_changes=True)
+    return _research_counterfactual(
+        pipeline, X_train, X_test, y_train, instance_index, model_name, total_CFs=2
+    )
         
  
   

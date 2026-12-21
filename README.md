@@ -60,7 +60,7 @@ The system includes **local, global, and counterfactual explanations**.
 
 #### **Local Explanations**
 - LIME (Tabular)
-- Kernel SHAP
+- Kernel SHAP targeting fraud probability
 - ELI5 feature-weight reasoning
 
 #### **Global Explanations**
@@ -69,7 +69,7 @@ The system includes **local, global, and counterfactual explanations**.
 - Interaction heatmaps  
 
 #### **Counterfactual Explanations (DiCE)**
-- Minimum changes needed to flip a prediction  
+- Bounded search for valid hypothetical transactions that flip a prediction
 - Counterfactual radar charts  
 - Side-by-side value comparisons  
 - Natural-language “what to change” narratives  
@@ -84,7 +84,8 @@ FraudSenseXAI includes advanced network analysis rarely found in XAI systems:
 - Interaction strength visualisation (Plotly + Matplotlib)
 - Identification of hidden feature relationships
 
-This provides a global, structural view of model behaviour.
+The API graphs describe local feature interactions for one transaction.
+Research helpers also support dataset-level analysis.
 
 ---
 
@@ -115,10 +116,10 @@ The API returns:
 - Prediction outcome  
 - Explanation text (LIME or SHAP)  
 - Feature-influence summaries  
-- Counterfactual recommendations  
+- Validated model-conditional counterfactual comparisons
 - Interaction network structures  
 - Plotly visualisation JSON  
-- Community detection metadata  
+- Attribution and unique-pair interaction metadata
 
 ---
 
@@ -241,6 +242,33 @@ Returns a simple landing page describing the project.
 #### `POST /predict_and_explain`
 Runs inference and returns explainability artefacts + Plotly JSON visualisations.
 
+The request now requires the **observed ending balance** `newbalanceOrig`.
+Existing clients must add this field. The API does not estimate it from the
+transaction amount: training uses the observed balance change, which need not
+equal the amount. This endpoint therefore requires post-transaction balance data.
+
+The supported transaction types are `Transfer` and `Cash Out` (case-insensitive;
+`TRANSFER` and `CASH_OUT` are also accepted). Payment, Cash In, and other types
+are rejected because the supplied models were trained on the outgoing transaction
+subset. Both supported types use the training encoding `type = 1`.
+
+All seven request fields shown below are required. Model and method names must
+match the supported choices. `step` must be an integer at least 1; `amount` must
+be positive; balances must be nonnegative, with `newbalanceOrig <= oldbalanceOrg`.
+Numeric values must be finite JSON numbers; numeric strings and booleans are
+rejected. Inputs that overflow the derived ratios or the model's numeric range
+are also rejected, including overflow after fitted scaling.
+
+Feature engineering uses `bal_chg = newbalanceOrig - oldbalanceOrg`, the
+zero-starting-balance flag, `amount / oldbalanceOrg`, and `bal_chg / amount`.
+The zero-balance amount ratio is 0, matching the stored training data. The eight
+features are always supplied in the fitted models' column order.
+
+Validation failures return HTTP 400 with `error` and a field-keyed `details`
+object. Malformed JSON returns 400, a non-JSON content type returns 415, and GET
+requests to this endpoint return 405. No model or explainer is called for an
+invalid request.
+
 ##### Request body (JSON)
 ```json
 {
@@ -249,7 +277,8 @@ Runs inference and returns explainability artefacts + Plotly JSON visualisations
   "step": 181,
   "transaction_type": "Transfer",
   "amount": 2500,
-  "oldbalanceOrg": 5000
+  "oldbalanceOrg": 5000,
+  "newbalanceOrig": 2500
 }
 ```
 
@@ -261,7 +290,8 @@ curl -X POST "https://<YOUR-HEROKU-APP>.herokuapp.com/predict_and_explain"   -H 
     "step":181,
     "transaction_type":"Transfer",
     "amount":2500,
-    "oldbalanceOrg":5000
+    "oldbalanceOrg":5000,
+    "newbalanceOrig":2500
   }'
 ```
 
@@ -276,7 +306,8 @@ payload = {
     "step": 181,
     "transaction_type": "Transfer",
     "amount": 2500,
-    "oldbalanceOrg": 5000
+    "oldbalanceOrg": 5000,
+    "newbalanceOrig": 2500
 }
 
 resp = requests.post(url, json=payload, timeout=60)
@@ -297,7 +328,8 @@ const payload = {
   step: 181,
   transaction_type: "Transfer",
   amount: 2500,
-  oldbalanceOrg: 5000
+  oldbalanceOrg: 5000,
+  newbalanceOrig: 2500
 };
 
 const resp = await fetch(url, {
@@ -322,4 +354,145 @@ console.log("Explanation:", data.model_explanation);
 - `top_main_effect`, `top_interaction`: key drivers + interaction pairs
 - `radial_plot`, `bar_chart`: Plotly JSON counterfactual visualisations
 - `narrative`: counterfactual narrative guidance
+- `explanation_metadata`: explained class/scale, fraud probability, signed
+  attributions, absolute magnitude shares, and feature-direction counts; SHAP
+  includes its baseline and additivity residual, while LIME includes surrogate
+  fidelity and its local estimate
+- `interaction_metadata`: local interaction method, output scale, baseline,
+  main effects, and unique signed pairs, or an availability status
+- `counterfactual`: validated raw/engineered records, original/alternative model
+  labels and probabilities, enforced constraints, and search status
+
+### Explanation semantics
+
+Local SHAP explains `predict_proba` for fraud label `1`, selected from the model's
+actual class order. Values are additive contributions in probability units:
+baseline probability + signed attributions approximately equals the model's
+fraud probability. These are model probabilities; calibration is not established
+by this explanation. A single cached calculation supplies the chart, narrative,
+and structured metadata.
+
+Influence shares use `abs(attribution) / sum(abs(attributions)) * 100`, with the
+sign reported separately. They are relative magnitudes, not percentage-point
+changes in fraud probability. Direction percentages count positive, negative,
+and near-zero contributions over the same complete feature set. All-zero
+attributions have zero magnitude shares; no division by zero is performed.
+LIME explains the same fraud output and reports surrogate fidelity because its
+local approximation can disagree with the classifier.
+
+For Random Forest and Gradient Boost SHAP requests, API interaction graphs use
+SHAP Exact's probability-scale Shapley-Taylor order-two decomposition over a
+deterministic reference sample. Main effects are the diagonal; each unique pair
+is the sum of its two symmetric off-diagonal entries. Pairs are ranked by
+absolute magnitude with their sign preserved. Graphs omit self-loops, and edge
+colors distinguish positive and negative contributions. The legacy research
+`ModelExplainer` constructor without reference data retains Tree SHAP and
+explicitly labels Gradient Boost interaction values as log-odds.
+
+Counterfactual search varies only raw amount and observed balances. Time and the
+encoded outgoing transaction type remain fixed. Every candidate is checked for
+positive amount, nonnegative balances, ending balance no higher than starting
+balance, finite model inputs, and reference-derived search ranges. The debit
+cannot exceed the amount, allowing one cent plus 1e-8 for rounding as observed in
+the stored data. Balance-change, zero-balance, and ratio features are recomputed
+before every model evaluation; the final alternative must independently reverse
+the model's predicted class. The original observed balances are retained for
+comparison. Queries outside the counterfactual feasibility rules keep their
+prediction and report counterfactual search as unavailable.
+
+The search is seeded and bounded, with independent random streams for continuous
+fields. Legacy procedural and notebook counterfactual helpers use the same
+constrained implementation. Status is `found`, `not_found` (including a
+completed search with no valid alternative), or `unavailable` (search failure).
+When no alternative is available, the original prediction and local explanation
+are returned and counterfactual plot values serialize to JSON `null`. A result
+does not guarantee minimum changes, causal effects, actionability, or a
+real-world outcome. Radar axes are independently normalized for comparison,
+with raw values retained in hover text.
+
+### Local setup and tests
+
+Use Python 3.11 for the pinned model/runtime dependencies. Create and activate a
+virtual environment, then run:
+
+```bash
+python -m pip install -r requirements-dev.txt
+python -m pytest -q
+python app.py
 ```
+
+The models are loaded from `model/` and the reference CSV from
+`data/fraud_data.csv`, relative to the source files rather than the shell's
+working directory. Startup fails if required resources are missing, cannot be
+loaded, or disagree with the expected feature schema. The production entry point
+is `gunicorn wsgi:app`; importing `app` alone does not load the models.
+
+The test suite covers feature parity with stored training rows, validation before
+inference, HTTP errors, model routing, resource/schema failures, probability-targeted
+attribution, influence semantics, unique interaction pairs, valid constrained
+counterfactuals, and real SHAP/LIME/DiCE HTTP flows. Integration
+tests additionally load the real pipelines and reference data. For a lightweight
+run without integration tests, use `python -m pytest -q -m "not integration"`.
+
+### Reproducible training and evaluation
+
+The maintained training entry point starts from the complete engineered CSV:
+
+```bash
+python -m pip install -r requirements-training.lock.txt
+python train.py --data data/fraud_data.csv --folds 5 --seed 42 --output evaluation/repeat-seed42
+```
+
+This trains the three predefined serving architectures (RF + ADASYN, Gradient
+Boost + BorderlineSMOTE, and MLP + SMOTETomek). Each fold fits a fresh
+`StandardScaler → sampler → classifier` imbalanced-learn pipeline. Validation
+and holdout rows are never resampled or used to fit the scaler. Hyperparameters
+and the default prediction rule are fixed before inspecting the holdout.
+
+Exact equality across all eight features defines duplicate groups; conflicting
+labels within a group are rejected. Stratification operates on unique groups,
+then expands them back to original rows, retaining their multiplicities. Every
+group remains entirely in training or holdout, and entirely in one validation
+fold. The 20% holdout setting refers to groups, so the row fraction can differ
+slightly. For the supplied dataset and seed 42, training contains 159,955 rows
+and the untouched holdout 40,045 rows, with zero duplicate-feature overlap.
+
+Splits, fold shuffling, all samplers, and every classifier (including MLP) use
+explicit seeds. Fits use one numerical thread and fresh estimator clones.
+Reports record source/data/artifact hashes, package versions, configuration,
+fold isolation audits, training warnings, original-row split assignments, and
+per-row holdout predictions. Metrics include fraud precision, recall, F1, ROC
+AUC, average precision, balanced accuracy, and confusion matrices. Separate
+unique-vector holdout metrics show the effect of duplicate multiplicities.
+Reproduction depends on the same ordered input, source, software environment,
+seed, and thread settings; the environment is recorded for comparison.
+The training lock file pins the numerical runtime and its transitive dependencies
+to the versions used in this evaluation; the JSON report records the wider
+application environment as well.
+
+Results and fitted pipelines are written only to the requested empty output
+directory. Existing results are preserved; choose a new directory for a rerun.
+The `model/` serving weights are not promoted or replaced by this command.
+The completed full-data comparison is recorded in
+[`evaluation/grouped-seed42/summary.md`](evaluation/grouped-seed42/summary.md),
+with full evidence in its JSON report. That comparison runs per-model jobs in
+separate child directories and combines them with:
+
+```bash
+python summarize_evaluation.py evaluation/grouped-seed42
+```
+
+The combiner checks that datasets, splits, source revisions, environments, and
+evaluation protocols agree before producing a comparison and source archive.
+The historical training notebook retains its saved outputs as archived research
+evidence; those scores use a different protocol and are not a valid before/after
+benchmark. Its updated helper path uses grouped raw splits and in-fold sampling.
+The legacy `split_and_sample_data` name now emits a deprecation warning and
+returns **unresampled** rows; pass its strategy explicitly to
+`create_pipeline(model, sampling_technique=...)`.
+
+Serving explanation references now use copies of the original grouped training
+partition. Startup no longer performs resampling. This changes the SHAP
+reference distribution while retaining the existing serving-model weights.
+These checks prevent identical-vector leakage; temporal, account-based, and
+external validation still require information not present in this CSV.

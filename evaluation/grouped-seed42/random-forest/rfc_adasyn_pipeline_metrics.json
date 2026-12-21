@@ -1,0 +1,278 @@
+{
+  "artifact": {
+    "path": "C:\\othnielObasi\\fraudsense\\evaluation\\grouped-seed42\\random-forest\\rfc_adasyn_pipeline.pkl",
+    "sha256": "48e61f7fca2c3d98b6a3fcbf8e60ebf133216739a7c09a5bd22e6392a5261993"
+  },
+  "cv_folds": [
+    {
+      "duplicate_feature_overlap": 0,
+      "fold": 1,
+      "group_overlap": 0,
+      "metrics": {
+        "accuracy": 0.998969007748063,
+        "average_precision": 0.9967510040311625,
+        "balanced_accuracy": 0.997636988107997,
+        "confusion_matrix": [
+          [
+            30669,
+            28
+          ],
+          [
+            5,
+            1306
+          ]
+        ],
+        "f1": 0.9875236294896031,
+        "precision": 0.9790104947526237,
+        "recall": 0.996186117467582,
+        "roc_auc": 0.9986826407180024
+      },
+      "train_groups": 125406,
+      "train_rows": 127947,
+      "validation_groups": 31352,
+      "validation_rows": 32008,
+      "warnings": [
+        {
+          "category": "FutureWarning",
+          "message": "The parameter `n_jobs` has been deprecated in 0.10 and will be removed in 0.12. You can pass an nearest neighbors estimator where `n_jobs` is already set instead."
+        }
+      ]
+    },
+    {
+      "duplicate_feature_overlap": 0,
+      "fold": 2,
+      "group_overlap": 0,
+      "metrics": {
+        "accuracy": 0.9986870897155361,
+        "average_precision": 0.9965294547471821,
+        "balanced_accuracy": 0.9971266749509857,
+        "confusion_matrix": [
+          [
+            30642,
+            36
+          ],
+          [
+            6,
+            1306
+          ]
+        ],
+        "f1": 0.984174830444612,
+        "precision": 0.9731743666169895,
+        "recall": 0.9954268292682927,
+        "roc_auc": 0.9983322664887369
+      },
+      "train_groups": 125406,
+      "train_rows": 127965,
+      "validation_groups": 31352,
+      "validation_rows": 31990,
+      "warnings": [
+        {
+          "category": "FutureWarning",
+          "message": "The parameter `n_jobs` has been deprecated in 0.10 and will be removed in 0.12. You can pass an nearest neighbors estimator where `n_jobs` is already set instead."
+        }
+      ]
+    },
+    {
+      "duplicate_feature_overlap": 0,
+      "fold": 3,
+      "group_overlap": 0,
+      "metrics": {
+        "accuracy": 0.9979993748046264,
+        "average_precision": 0.9926458816714784,
+        "balanced_accuracy": 0.9967681118112766,
+        "confusion_matrix": [
+          [
+            30620,
+            58
+          ],
+          [
+            6,
+            1306
+          ]
+        ],
+        "f1": 0.9760837070254111,
+        "precision": 0.9574780058651027,
+        "recall": 0.9954268292682927,
+        "roc_auc": 0.9975382449129353
+      },
+      "train_groups": 125406,
+      "train_rows": 127965,
+      "validation_groups": 31352,
+      "validation_rows": 31990,
+      "warnings": [
+        {
+          "category": "FutureWarning",
+          "message": "The parameter `n_jobs` has been deprecated in 0.10 and will be removed in 0.12. You can pass an nearest neighbors estimator where `n_jobs` is already set instead."
+        }
+      ]
+    },
+    {
+      "duplicate_feature_overlap": 0,
+      "fold": 4,
+      "group_overlap": 0,
+      "metrics": {
+        "accuracy": 0.9984364250422165,
+        "average_precision": 0.9979207394954002,
+        "balanced_accuracy": 0.9980809945143388,
+        "confusion_matrix": [
+          [
+            30630,
+            47
+          ],
+          [
+            3,
+            1298
+          ]
+        ],
+        "f1": 0.9811035525321239,
+        "precision": 0.9650557620817843,
+        "recall": 0.9976940814757879,
+        "roc_auc": 0.9991260255344064
+      },
+      "train_groups": 125407,
+      "train_rows": 127977,
+      "validation_groups": 31351,
+      "validation_rows": 31978,
+      "warnings": [
+        {
+          "category": "FutureWarning",
+          "message": "The parameter `n_jobs` has been deprecated in 0.10 and will be removed in 0.12. You can pass an nearest neighbors estimator where `n_jobs` is already set instead."
+        }
+      ]
+    },
+    {
+      "duplicate_feature_overlap": 0,
+      "fold": 5,
+      "group_overlap": 0,
+      "metrics": {
+        "accuracy": 0.9991872206070836,
+        "average_precision": 0.9950265742247482,
+        "balanced_accuracy": 0.9977522362228952,
+        "confusion_matrix": [
+          [
+            30656,
+            21
+          ],
+          [
+            5,
+            1307
+          ]
+        ],
+        "f1": 0.9901515151515151,
+        "precision": 0.9841867469879518,
+        "recall": 0.9961890243902439,
+        "roc_auc": 0.9987207634304558
+      },
+      "train_groups": 125407,
+      "train_rows": 127966,
+      "validation_groups": 31351,
+      "validation_rows": 31989,
+      "warnings": [
+        {
+          "category": "FutureWarning",
+          "message": "The parameter `n_jobs` has been deprecated in 0.10 and will be removed in 0.12. You can pass an nearest neighbors estimator where `n_jobs` is already set instead."
+        }
+      ]
+    }
+  ],
+  "cv_summary": {
+    "accuracy": {
+      "mean": 0.9986558235835051,
+      "std": 0.00046381715358021164
+    },
+    "average_precision": {
+      "mean": 0.9957747308339944,
+      "std": 0.002029624725731997
+    },
+    "balanced_accuracy": {
+      "mean": 0.9974730011214987,
+      "std": 0.0005223338720056367
+    },
+    "f1": {
+      "mean": 0.9838074469286531,
+      "std": 0.005503621264470997
+    },
+    "precision": {
+      "mean": 0.9717810752608905,
+      "std": 0.010699463648798268
+    },
+    "recall": {
+      "mean": 0.9961845763740399,
+      "std": 0.0009256064450614257
+    },
+    "roc_auc": {
+      "mean": 0.9984799882169074,
+      "std": 0.0005968892516226646
+    }
+  },
+  "elapsed_seconds": 346.7978069999954,
+  "estimator_parameters": {
+    "bootstrap": true,
+    "ccp_alpha": 0.0,
+    "class_weight": null,
+    "criterion": "gini",
+    "max_depth": null,
+    "max_features": "sqrt",
+    "max_leaf_nodes": null,
+    "max_samples": null,
+    "min_impurity_decrease": 0.0,
+    "min_samples_leaf": 1,
+    "min_samples_split": 2,
+    "min_weight_fraction_leaf": 0.0,
+    "n_estimators": 100,
+    "n_jobs": 1,
+    "oob_score": false,
+    "random_state": 42,
+    "verbose": 0,
+    "warm_start": false
+  },
+  "fit_iterations": null,
+  "holdout": {
+    "accuracy": 0.9984517417904857,
+    "average_precision": 0.9967807698132087,
+    "balanced_accuracy": 0.9974514729557626,
+    "confusion_matrix": [
+      [
+        38340,
+        56
+      ],
+      [
+        6,
+        1643
+      ]
+    ],
+    "f1": 0.9814814814814814,
+    "precision": 0.9670394349617422,
+    "recall": 0.9963614311704063,
+    "roc_auc": 0.9983593146420712
+  },
+  "holdout_predictions": {
+    "path": "C:\\othnielObasi\\fraudsense\\evaluation\\grouped-seed42\\random-forest\\rfc_adasyn_pipeline_holdout.csv",
+    "sha256": "a942913018ca7b143b4380dac9d18cf4b0a649198c53e554c424ae8306d59f09"
+  },
+  "sampling_technique": "adasyn",
+  "scaler_fit_rows": 159955,
+  "unique_vector_holdout": {
+    "accuracy": 0.9984179637662669,
+    "average_precision": 0.9933866352844557,
+    "balanced_accuracy": 0.9957068992130327,
+    "confusion_matrix": [
+      [
+        38292,
+        56
+      ],
+      [
+        6,
+        836
+      ]
+    ],
+    "f1": 0.964244521337947,
+    "precision": 0.9372197309417041,
+    "recall": 0.9928741092636579,
+    "roc_auc": 0.9967907507618069
+  },
+  "unique_vector_holdout_rows": 39190,
+  "warnings": [
+    "The parameter `n_jobs` has been deprecated in 0.10 and will be removed in 0.12. You can pass an nearest neighbors estimator where `n_jobs` is already set instead."
+  ]
+}

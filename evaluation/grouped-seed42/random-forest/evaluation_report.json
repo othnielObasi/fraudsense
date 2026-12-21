@@ -1,0 +1,452 @@
+{
+  "configuration": {
+    "cv_folds": 5,
+    "decision_rule": "Estimator predict() with its default decision rule; no holdout threshold tuning.",
+    "duplicate_policy": "Keep all identical feature rows in the same partition and fold; retain multiplicities.",
+    "grouping": "Exact equality of all eight model features; conflicting labels rejected.",
+    "holdout_fraction_of_unique_groups": 0.2,
+    "models": [
+      "Random Forest"
+    ],
+    "random_state": 42,
+    "resampling": "StandardScaler, then sampler, then classifier; fitted independently inside each training fold.",
+    "thread_limit": 1
+  },
+  "created_at_utc": "2026-12-21T22:58:07.330047+00:00",
+  "data": {
+    "class_counts": {
+      "0": 191803,
+      "1": 8197
+    },
+    "duplicate_excess_rows": 4052,
+    "features": [
+      "step",
+      "type",
+      "amount",
+      "oldbalanceOrg",
+      "bal_chg",
+      "orig_zero",
+      "amt_bal_ratio",
+      "chg_amt_ratio"
+    ],
+    "path": "C:\\othnielObasi\\fraudsense\\data\\fraud_data.csv",
+    "rows": 200000,
+    "sha256": "5ba3564b6af86afb043c0a9a95eff661b27acfef0767882d8d640f364efd4ec6",
+    "unique_feature_groups": 195948
+  },
+  "elapsed_seconds": 347.76256439997815,
+  "environment": {
+    "packages": {
+      "Flask": "2.3.3",
+      "ImageIO": "2.39.0",
+      "Jinja2": "3.1.6",
+      "MarkupSafe": "3.0.4",
+      "Pygments": "2.21.0",
+      "Werkzeug": "3.1.9",
+      "attrs": "26.1.0",
+      "blinker": "1.9.0",
+      "certifi": "2026.11.20",
+      "charset-normalizer": "3.5.3",
+      "click": "8.5.1",
+      "cloudpickle": "3.1.3",
+      "colorama": "0.4.6",
+      "contourpy": "1.3.2",
+      "cycler": "0.12.1",
+      "dice-ml": "0.11",
+      "eli5": "0.13.0",
+      "flask-cors": "6.0.5",
+      "fonttools": "4.69.1",
+      "graphviz": "0.21",
+      "gunicorn": "20.0.4",
+      "idna": "3.22",
+      "imbalanced-learn": "0.11.0",
+      "iniconfig": "2.3.1",
+      "itsdangerous": "2.2.0",
+      "joblib": "1.3.2",
+      "jsonschema": "4.26.0",
+      "jsonschema-specifications": "2025.9.1",
+      "kiwisolver": "1.5.1",
+      "lazy-loader": "0.6",
+      "lime": "0.2.0.1",
+      "llvmlite": "0.50.0",
+      "matplotlib": "3.6.0",
+      "networkx": "2.8.4",
+      "numba": "0.68.1",
+      "numpy": "1.24.3",
+      "packaging": "26.4",
+      "pandas": "1.5.3",
+      "pillow": "13.0.0",
+      "plotly": "5.9.0",
+      "pluggy": "1.7.0",
+      "pyparsing": "3.3.4",
+      "pytest": "8.3.5",
+      "python-dateutil": "4.0.0",
+      "python-louvain": "0.16",
+      "pytz": "2026.6",
+      "raiutils": "0.4.3",
+      "referencing": "0.37.0",
+      "requests": "2.34.2",
+      "rpds-py": "2026.9.1",
+      "scikit-image": "0.24.0",
+      "scikit-learn": "1.2.2",
+      "scipy": "1.15.3",
+      "seaborn": "0.12.2",
+      "setuptools": "84.2.1",
+      "shap": "0.43.0",
+      "six": "1.17.0",
+      "slicer": "0.0.7",
+      "tabulate": "0.10.0",
+      "tenacity": "9.2.1",
+      "threadpoolctl": "3.8.0",
+      "tifffile": "2026.3.3",
+      "tqdm": "4.70.2",
+      "typing_extensions": "4.16.0",
+      "tzdata": "2026.6",
+      "urllib3": "2.8.1",
+      "yellowbrick": "1.5"
+    },
+    "platform": "Windows-10-10.0.22000-SP0",
+    "python": "3.11.15 (main, Jun 23 2026, 15:20:37) [MSC v.1944 64 bit (AMD64)]",
+    "threadpools": [
+      {
+        "architecture": "Haswell",
+        "filepath": "C:\\Users\\Technicians\\AppData\\Local\\Temp\\fraudsense-validation\\full\\Lib\\site-packages\\numpy\\.libs\\libopenblas64__v0.3.21-gcc_10_3_0.dll",
+        "internal_api": "openblas",
+        "num_threads": 1,
+        "prefix": "libopenblas",
+        "threading_layer": "pthreads",
+        "user_api": "blas",
+        "version": "0.3.21"
+      },
+      {
+        "filepath": "C:\\Users\\Technicians\\AppData\\Local\\Temp\\fraudsense-validation\\full\\Lib\\site-packages\\sklearn\\.libs\\vcomp140.dll",
+        "internal_api": "openmp",
+        "num_threads": 1,
+        "prefix": "vcomp",
+        "user_api": "openmp",
+        "version": null
+      },
+      {
+        "architecture": "Haswell",
+        "filepath": "C:\\Users\\Technicians\\AppData\\Local\\Temp\\fraudsense-validation\\full\\Lib\\site-packages\\scipy.libs\\libscipy_openblas-f07f5a5d207a3a47104dca54d6d0c86a.dll",
+        "internal_api": "openblas",
+        "num_threads": 1,
+        "prefix": "libscipy_openblas",
+        "threading_layer": "pthreads",
+        "user_api": "blas",
+        "version": "0.3.28"
+      }
+    ]
+  },
+  "limitations": [
+    "Group isolation prevents identical-feature leakage; account/event identifiers are unavailable.",
+    "This is a random grouped holdout, not temporal or external validation.",
+    "Repeated test vectors retain multiplicity; unique-vector metrics are reported separately.",
+    "Oversampling in engineered feature space does not establish probability calibration or causal validity.",
+    "Serving models were preserved and were not selected or promoted by this run.",
+    "Historical notebook metrics used a different, leakage-prone protocol and are not directly comparable."
+  ],
+  "models": {
+    "Random Forest": {
+      "artifact": {
+        "path": "C:\\othnielObasi\\fraudsense\\evaluation\\grouped-seed42\\random-forest\\rfc_adasyn_pipeline.pkl",
+        "sha256": "48e61f7fca2c3d98b6a3fcbf8e60ebf133216739a7c09a5bd22e6392a5261993"
+      },
+      "cv_folds": [
+        {
+          "duplicate_feature_overlap": 0,
+          "fold": 1,
+          "group_overlap": 0,
+          "metrics": {
+            "accuracy": 0.998969007748063,
+            "average_precision": 0.9967510040311625,
+            "balanced_accuracy": 0.997636988107997,
+            "confusion_matrix": [
+              [
+                30669,
+                28
+              ],
+              [
+                5,
+                1306
+              ]
+            ],
+            "f1": 0.9875236294896031,
+            "precision": 0.9790104947526237,
+            "recall": 0.996186117467582,
+            "roc_auc": 0.9986826407180024
+          },
+          "train_groups": 125406,
+          "train_rows": 127947,
+          "validation_groups": 31352,
+          "validation_rows": 32008,
+          "warnings": [
+            {
+              "category": "FutureWarning",
+              "message": "The parameter `n_jobs` has been deprecated in 0.10 and will be removed in 0.12. You can pass an nearest neighbors estimator where `n_jobs` is already set instead."
+            }
+          ]
+        },
+        {
+          "duplicate_feature_overlap": 0,
+          "fold": 2,
+          "group_overlap": 0,
+          "metrics": {
+            "accuracy": 0.9986870897155361,
+            "average_precision": 0.9965294547471821,
+            "balanced_accuracy": 0.9971266749509857,
+            "confusion_matrix": [
+              [
+                30642,
+                36
+              ],
+              [
+                6,
+                1306
+              ]
+            ],
+            "f1": 0.984174830444612,
+            "precision": 0.9731743666169895,
+            "recall": 0.9954268292682927,
+            "roc_auc": 0.9983322664887369
+          },
+          "train_groups": 125406,
+          "train_rows": 127965,
+          "validation_groups": 31352,
+          "validation_rows": 31990,
+          "warnings": [
+            {
+              "category": "FutureWarning",
+              "message": "The parameter `n_jobs` has been deprecated in 0.10 and will be removed in 0.12. You can pass an nearest neighbors estimator where `n_jobs` is already set instead."
+            }
+          ]
+        },
+        {
+          "duplicate_feature_overlap": 0,
+          "fold": 3,
+          "group_overlap": 0,
+          "metrics": {
+            "accuracy": 0.9979993748046264,
+            "average_precision": 0.9926458816714784,
+            "balanced_accuracy": 0.9967681118112766,
+            "confusion_matrix": [
+              [
+                30620,
+                58
+              ],
+              [
+                6,
+                1306
+              ]
+            ],
+            "f1": 0.9760837070254111,
+            "precision": 0.9574780058651027,
+            "recall": 0.9954268292682927,
+            "roc_auc": 0.9975382449129353
+          },
+          "train_groups": 125406,
+          "train_rows": 127965,
+          "validation_groups": 31352,
+          "validation_rows": 31990,
+          "warnings": [
+            {
+              "category": "FutureWarning",
+              "message": "The parameter `n_jobs` has been deprecated in 0.10 and will be removed in 0.12. You can pass an nearest neighbors estimator where `n_jobs` is already set instead."
+            }
+          ]
+        },
+        {
+          "duplicate_feature_overlap": 0,
+          "fold": 4,
+          "group_overlap": 0,
+          "metrics": {
+            "accuracy": 0.9984364250422165,
+            "average_precision": 0.9979207394954002,
+            "balanced_accuracy": 0.9980809945143388,
+            "confusion_matrix": [
+              [
+                30630,
+                47
+              ],
+              [
+                3,
+                1298
+              ]
+            ],
+            "f1": 0.9811035525321239,
+            "precision": 0.9650557620817843,
+            "recall": 0.9976940814757879,
+            "roc_auc": 0.9991260255344064
+          },
+          "train_groups": 125407,
+          "train_rows": 127977,
+          "validation_groups": 31351,
+          "validation_rows": 31978,
+          "warnings": [
+            {
+              "category": "FutureWarning",
+              "message": "The parameter `n_jobs` has been deprecated in 0.10 and will be removed in 0.12. You can pass an nearest neighbors estimator where `n_jobs` is already set instead."
+            }
+          ]
+        },
+        {
+          "duplicate_feature_overlap": 0,
+          "fold": 5,
+          "group_overlap": 0,
+          "metrics": {
+            "accuracy": 0.9991872206070836,
+            "average_precision": 0.9950265742247482,
+            "balanced_accuracy": 0.9977522362228952,
+            "confusion_matrix": [
+              [
+                30656,
+                21
+              ],
+              [
+                5,
+                1307
+              ]
+            ],
+            "f1": 0.9901515151515151,
+            "precision": 0.9841867469879518,
+            "recall": 0.9961890243902439,
+            "roc_auc": 0.9987207634304558
+          },
+          "train_groups": 125407,
+          "train_rows": 127966,
+          "validation_groups": 31351,
+          "validation_rows": 31989,
+          "warnings": [
+            {
+              "category": "FutureWarning",
+              "message": "The parameter `n_jobs` has been deprecated in 0.10 and will be removed in 0.12. You can pass an nearest neighbors estimator where `n_jobs` is already set instead."
+            }
+          ]
+        }
+      ],
+      "cv_summary": {
+        "accuracy": {
+          "mean": 0.9986558235835051,
+          "std": 0.00046381715358021164
+        },
+        "average_precision": {
+          "mean": 0.9957747308339944,
+          "std": 0.002029624725731997
+        },
+        "balanced_accuracy": {
+          "mean": 0.9974730011214987,
+          "std": 0.0005223338720056367
+        },
+        "f1": {
+          "mean": 0.9838074469286531,
+          "std": 0.005503621264470997
+        },
+        "precision": {
+          "mean": 0.9717810752608905,
+          "std": 0.010699463648798268
+        },
+        "recall": {
+          "mean": 0.9961845763740399,
+          "std": 0.0009256064450614257
+        },
+        "roc_auc": {
+          "mean": 0.9984799882169074,
+          "std": 0.0005968892516226646
+        }
+      },
+      "elapsed_seconds": 346.7978069999954,
+      "estimator_parameters": {
+        "bootstrap": true,
+        "ccp_alpha": 0.0,
+        "class_weight": null,
+        "criterion": "gini",
+        "max_depth": null,
+        "max_features": "sqrt",
+        "max_leaf_nodes": null,
+        "max_samples": null,
+        "min_impurity_decrease": 0.0,
+        "min_samples_leaf": 1,
+        "min_samples_split": 2,
+        "min_weight_fraction_leaf": 0.0,
+        "n_estimators": 100,
+        "n_jobs": 1,
+        "oob_score": false,
+        "random_state": 42,
+        "verbose": 0,
+        "warm_start": false
+      },
+      "fit_iterations": null,
+      "holdout": {
+        "accuracy": 0.9984517417904857,
+        "average_precision": 0.9967807698132087,
+        "balanced_accuracy": 0.9974514729557626,
+        "confusion_matrix": [
+          [
+            38340,
+            56
+          ],
+          [
+            6,
+            1643
+          ]
+        ],
+        "f1": 0.9814814814814814,
+        "precision": 0.9670394349617422,
+        "recall": 0.9963614311704063,
+        "roc_auc": 0.9983593146420712
+      },
+      "holdout_predictions": {
+        "path": "C:\\othnielObasi\\fraudsense\\evaluation\\grouped-seed42\\random-forest\\rfc_adasyn_pipeline_holdout.csv",
+        "sha256": "a942913018ca7b143b4380dac9d18cf4b0a649198c53e554c424ae8306d59f09"
+      },
+      "sampling_technique": "adasyn",
+      "scaler_fit_rows": 159955,
+      "unique_vector_holdout": {
+        "accuracy": 0.9984179637662669,
+        "average_precision": 0.9933866352844557,
+        "balanced_accuracy": 0.9957068992130327,
+        "confusion_matrix": [
+          [
+            38292,
+            56
+          ],
+          [
+            6,
+            836
+          ]
+        ],
+        "f1": 0.964244521337947,
+        "precision": 0.9372197309417041,
+        "recall": 0.9928741092636579,
+        "roc_auc": 0.9967907507618069
+      },
+      "unique_vector_holdout_rows": 39190,
+      "warnings": [
+        "The parameter `n_jobs` has been deprecated in 0.10 and will be removed in 0.12. You can pass an nearest neighbors estimator where `n_jobs` is already set instead."
+      ]
+    }
+  },
+  "source_sha256": {
+    "requirements.txt": "c89a8260bb88ac40b509538b474d7b5e33ba63f27c9692db86eabbe02c077a97",
+    "train.py": "cd24c688333231a22af0a2630c0e82691121f69f1886f112feaf0b823ccb475f",
+    "training_pipeline.py": "2790a7e9238d292e7d368f0afc656d253f9f116d3333326e548321b6ea703363",
+    "transaction_features.py": "f46183fe961562c5941f9389587e6d1a56a87ea6c48e88d0861707675ce4a629"
+  },
+  "split": {
+    "assignments_sha256": "5bb479d50357b87d5333213fb6f64e8862432e4659d91ce55fff1058b3d2ea2d",
+    "duplicate_group_overlap": 0,
+    "holdout_class_counts": {
+      "0": 38396,
+      "1": 1649
+    },
+    "holdout_groups": 39190,
+    "holdout_rows": 40045,
+    "train_class_counts": {
+      "0": 153407,
+      "1": 6548
+    },
+    "train_groups": 156758,
+    "train_rows": 159955
+  },
+  "status": "completed"
+}
